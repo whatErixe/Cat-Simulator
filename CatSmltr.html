@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ночной симулятор кошки с фонариком</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #111;
+            color: #eee;
+            overflow: hidden;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        
+        #title-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 1.5s ease-out;
+        }
+        
+        #title-screen h1 {
+            font-size: 3em;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px #fff;
+        }
+        
+        #title-screen p {
+            font-size: 1.2em;
+            max-width: 600px;
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background-color: #000;
+            overflow: hidden;
+        }
+        
+        #house {
+            width: 2000px;
+            height: 1200px;
+            position: relative;
+            background-color: #111;
+        }
+        
+        .room {
+            position: absolute;
+            border: 1px solid #333;
+            background-color: #1a1a1a;
+        }
+        
+        .floor {
+            position: absolute;
+            width: 100%;
+            height: 5px;
+            background-color: #333;
+            bottom: 0;
+        }
+        
+        #cat {
+            position: absolute;
+            width: 60px;
+            height: 40px;
+            bottom: 100px;
+            left: 100px;
+            z-index: 20;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><ellipse cx="30" cy="20" rx="25" ry="15" fill="black"/><circle cx="20" cy="15" r="4" fill="white"/><circle cx="40" cy="15" r="4" fill="white"/><circle cx="20" cy="15" r="2" fill="black"/><circle cx="40" cy="15" r="2" fill="black"/><path d="M25 25 Q30 30 35 25" stroke="white" stroke-width="2" fill="none"/><path d="M10 10 L5 5" stroke="white" stroke-width="2"/><path d="M50 10 L55 5" stroke="white" stroke-width="2"/><path d="M5 35 L15 35" stroke="white" stroke-width="2"/><path d="M45 35 L55 35" stroke="white" stroke-width="2"/></svg>');
+            background-size: contain;
+            transition: transform 0.1s;
+            transform-origin: bottom;
+        }
+        
+        #flashlight {
+            position: absolute;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle at center, rgba(255,255,220,0.3) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 15;
+            filter: blur(10px) brightness(1.2);
+            display: none;
+        }
+        
+        .object {
+            position: absolute;
+            z-index: 10;
+        }
+        
+        #bed {
+            width: 120px;
+            height: 80px;
+            background-color: #3a2a1a;
+            bottom: 5px;
+            left: 50px;
+        }
+        
+        #fridge {
+            width: 70px;
+            height: 120px;
+            background-color: #ddd;
+            border: 3px solid #aaa;
+            bottom: 5px;
+            right: 50px;
+        }
+        
+        #sausage {
+            position: absolute;
+            width: 40px;
+            height: 15px;
+            background-color: #ff8c00;
+            border-radius: 10px;
+            bottom: 50px;
+            right: 65px;
+            display: none;
+            z-index: 15;
+            box-shadow: 0 0 10px #ff8c00;
+        }
+        
+        #message {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            max-width: 300px;
+            display: none;
+            z-index: 30;
+            font-size: 14px;
+        }
+        
+        #inventory {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            z-index: 30;
+            font-size: 14px;
+        }
+        
+        #fog {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.97) 90%);
+            z-index: 25;
+            pointer-events: none;
+        }
+        
+        #controls {
+            position: fixed;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            z-index: 40;
+        }
+        
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background-color: rgba(0, 0, 0, 0.5);
+            border: 2px solid #444;
+            border-radius: 50%;
+            color: white;
+            font-size: 24px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            touch-action: manipulation;
+            position: relative;
+        }
+        
+        #left-btn { order: 1; }
+        #right-btn { order: 2; }
+        #jump-btn { order: 3; }
+        #flashlight-btn { order: 4; }
+        
+        #jump-btn {
+            background-color: rgba(100, 0, 0, 0.5);
+        }
+        
+        #flashlight-btn {
+            background-color: rgba(0, 100, 100, 0.5);
+        }
+        
+        .battery-indicator {
+            position: absolute;
+            top: -25px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 12px;
+            color: #0f0;
+        }
+        
+        .jump-power {
+            position: absolute;
+            top: -10px;
+            left: 0;
+            width: 0%;
+            height: 5px;
+            background-color: #0f0;
+            border-radius: 3px;
+            transition: width 0.1s;
+        }
+        
+        .stairs {
+            width: 40px;
+            height: 200px;
+            background-color: #5a3a2a;
+            clip-path: polygon(0% 100%, 100% 100%, 80% 0%, 20% 0%);
+            z-index: 10;
+        }
+        
+        .interact-btn {
+            position: absolute;
+            background-color: rgba(0, 150, 255, 0.7);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            z-index: 50;
+            display: none;
+            cursor: pointer;
+        }
+        
+        .bookshelf {
+            width: 50px;
+            height: 100px;
+            background-color: #3a2a1a;
+            border-left: 5px solid #2a1a0a;
+            border-right: 5px solid #2a1a0a;
+        }
+        
+        .clock {
+            width: 40px;
+            height: 40px;
+            background-color: #ddd;
+            border-radius: 50%;
+            border: 3px solid #aaa;
+        }
+        
+        .clock::before, .clock::after {
+            content: '';
+            position: absolute;
+            background-color: #333;
+        }
+        
+        .clock::before {
+            width: 3px;
+            height: 15px;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        .clock::after {
+            width: 3px;
+            height: 10px;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%) rotate(90deg);
+        }
+        
+        .table {
+            width: 80px;
+            height: 50px;
+            background-color: #3a2a1a;
+            border-top: 5px solid #2a1a0a;
+        }
+        
+        .shadow {
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.8);
+        }
+        
+        .painting {
+            width: 60px;
+            height: 40px;
+            background-color: #5a3a2a;
+            border: 5px solid #3a2a1a;
+        }
+        
+        .painting::before {
+            content: '';
+            position: absolute;
+            width: 50px;
+            height: 30px;
+            background-color: #7a5a3a;
+            top: 5px;
+            left: 5px;
+        }
+        
+        .basement {
+            background-color: #0a0a0a;
+            border: 2px solid #333;
+        }
+        
+        .supplies {
+            width: 40px;
+            height: 40px;
+            background-color: #5a5a5a;
+            border-radius: 5px;
+        }
+        
+        .window-light {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            background-color: rgba(255, 255, 200, 0.1);
+            box-shadow: 0 0 30px rgba(255, 255, 200, 0.3);
+            z-index: 5;
+        }
+        
+        .house-outside {
+            position: absolute;
+            width: 150px;
+            height: 250px;
+            background-color: #222;
+            border: 2px solid #444;
+            z-index: 1;
+        }
+        
+        .house-window {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background-color: #333;
+            z-index: 2;
+        }
+        
+        .house-window.lit {
+            background-color: #ffeb99;
+            box-shadow: 0 0 20px #ffeb99;
+        }
+    </style>
+</head>
+<body>
+    <div id="title-screen">
+        <h1>Ночной симулятор кошки с фонариком</h1>
+        <p>Черная кошка просыпается ночью в двухэтажном доме. Используй фонарик, чтобы найти колбасу в холодильнике!</p>
+        <p>Коснитесь экрана, чтобы начать</p>
+    </div>
+    
+    <div id="game-container">
+        <div id="house">
+            <!-- Внешние дома -->
+            <div class="house-outside" style="top: 50px; left: -180px;">
+                <div class="house-window lit" style="top: 60px; left: 30px;"></div>
+                <div class="house-window" style="top: 120px; left: 30px;"></div>
+                <div class="house-window lit" style="top: 180px; left: 30px;"></div>
+                <div class="house-window" style="top: 60px; right: 30px;"></div>
+                <div class="house-window lit" style="top: 120px; right: 30px;"></div>
+                <div class="house-window" style="top: 180px; right: 30px;"></div>
+            </div>
+            
+            <div class="house-outside" style="top: 350px; left: -180px;">
+                <div class="house-window" style="top: 60px; left: 30px;"></div>
+                <div class="house-window lit" style="top: 120px; left: 30px;"></div>
+                <div class="house-window" style="top: 180px; left: 30px;"></div>
+            </div>
+            
+            <div class="house-outside" style="top: 50px; right: -180px;">
+                <div class="house-window lit" style="top: 60px; left: 30px;"></div>
+                <div class="house-window lit" style="top: 120px; left: 30px;"></div>
+                <div class="house-window" style="top: 180px; left: 30px;"></div>
+            </div>
+            
+            <!-- Первый этаж -->
+            <div class="room shadow" id="bedroom" style="width: 400px; height: 300px; top: 50px; left: 100px;">
+                <div class="floor"></div>
+                <div class="object shadow" id="bed" title="Кровать"></div>
+                <div class="object shadow" id="window" style="width: 80px; height: 80px; background-color: #000033; top: 30px; right: 30px;" title="Окно">
+                    <div class="window-light"></div>
+                </div>
+                <div class="object bookshelf shadow" style="bottom: 5px; left: 200px;" title="Книжная полка"></div>
+                <div class="object clock shadow" style="top: 40px; left: 180px;" title="Часы"></div>
+                <div class="object painting shadow" style="top: 40px; left: 40px;" title="Картина"></div>
+                <div class="object stairs shadow" style="bottom: 5px; right: 30px;" title="Лестница вниз"></div>
+            </div>
+            
+            <div class="room shadow" id="kitchen" style="width: 350px; height: 300px; top: 50px; left: 550px;">
+                <div class="floor"></div>
+                <div class="object shadow" id="fridge" title="Холодильник"></div>
+                <div id="sausage" title="Колбаса"></div>
+                <div class="object table shadow" style="bottom: 5px; left: 100px;" title="Стол"></div>
+                <div class="object shadow" style="width: 60px; height: 40px; background-color: #333; bottom: 55px; left: 110px;" title="Миска"></div>
+                <div class="object painting shadow" style="top: 40px; right: 40px;" title="Картина"></div>
+            </div>
+            
+            <!-- Второй этаж -->
+            <div class="room shadow" id="bathroom" style="width: 300px; height: 250px; top: 400px; left: 100px;">
+                <div class="floor"></div>
+                <div class="object shadow" id="toilet" style="width: 50px; height: 70px; background-color: #fff; bottom: 5px; left: 50px;" title="Унитаз"></div>
+                <div class="object shadow" style="width: 80px; height: 60px; background-color: #ddd; bottom: 5px; right: 50px;" title="Раковина"></div>
+                <div class="object shadow" style="width: 100px; height: 10px; background-color: #555; bottom: 65px; right: 30px;" title="Зеркало"></div>
+                <div class="object painting shadow" style="top: 40px; left: 40px;" title="Картина"></div>
+                <div class="object stairs shadow" style="bottom: 5px; left: 30px;" title="Лестница вниз"></div>
+            </div>
+            
+            <div class="room shadow" id="living-room" style="width: 450px; height: 280px; top: 400px; left: 450px;">
+                <div class="floor"></div>
+                <div class="object shadow" id="sofa" style="width: 150px; height: 50px; background-color: #5a3a2a; bottom: 5px; left: 50px;" title="Диван"></div>
+                <div class="object shadow" id="tv" style="width: 80px; height: 50px; background-color: #000; bottom: 150px; right: 50px;" title="Телевизор"></div>
+                <div class="object table shadow" style="bottom: 5px; right: 100px;" title="Журнальный столик"></div>
+                <div class="object bookshelf shadow" style="bottom: 5px; right: 220px;" title="Книжная полка"></div>
+                <div class="object clock shadow" style="top: 50px; left: 200px;" title="Часы"></div>
+                <div class="object painting shadow" style="top: 40px; right: 40px;" title="Картина"></div>
+            </div>
+            
+            <!-- Подвал -->
+            <div class="room shadow basement" id="basement" style="width: 600px; height: 250px; top: 700px; left: 200px;">
+                <div class="floor"></div>
+                <div class="object shadow supplies" style="bottom: 30px; left: 50px;" title="Консервы"></div>
+                <div class="object shadow supplies" style="bottom: 30px; left: 120px;" title="Коробки"></div>
+                <div class="object shadow" style="width: 100px; height: 80px; background-color: #3a3a3a; bottom: 5px; right: 50px;" title="Морозильник"></div>
+                <div class="object painting shadow" style="top: 40px; left: 40px;" title="Старая картина"></div>
+                <div class="object shadow" style="width: 70px; height: 70px; background-color: #5a3a2a; bottom: 30px; right: 180px;" title="Бочка"></div>
+                <div class="object stairs shadow" style="bottom: 5px; left: 200px; transform: rotate(180deg);" title="Лестница наверх"></div>
+            </div>
+            
+            <div id="cat" title="Черная кошка"></div>
+            <div id="flashlight"></div>
+            <div id="message"></div>
+            <div id="inventory">Инвентарь: пусто</div>
+            <div id="fog"></div>
+            
+            <!-- Кнопки взаимодействия -->
+            <div class="interact-btn" id="stairs-up-btn">↑ Подняться</div>
+            <div class="interact-btn" id="stairs-down-btn">↓ Спуститься</div>
+        </div>
+    </div>
+    
+    <div id="controls">
+        <div class="control-btn" id="left-btn">←</div>
+        <div class="control-btn" id="right-btn">→</div>
+        <div class="control-btn" id="jump-btn">
+            <div class="jump-power"></div>
+            ↑
+        </div>
+        <div class="control-btn" id="flashlight-btn">
+            <div class="battery-indicator">100%</div>
+            🔦
+        </div>
+    </div>
+
+    <script>
+        // Элементы игры
+        const cat = document.getElementById('cat');
+        const flashlight = document.getElementById('flashlight');
+        const message = document.getElementById('message');
+        const inventory = document.getElementById('inventory');
+        const sausage = document.getElementById('sausage');
+        const fridge = document.getElementById('fridge');
+        const bed = document.getElementById('bed');
+        const titleScreen = document.getElementById('title-screen');
+        const gameContainer = document.getElementById('game-container');
+        const house = document.getElementById('house');
+        const fog = document.getElementById('fog');
+        const flashlightBtn = document.getElementById('flashlight-btn');
+        const batteryIndicator = document.querySelector('.battery-indicator');
+        const jumpPowerIndicator = document.querySelector('.jump-power');
+        const stairsUpBtn = document.getElementById('stairs-up-btn');
+        const stairsDownBtn = document.getElementById('stairs-down-btn');
+        
+        // Переменные игры
+        let catX = 100;
+        let catY = 860;
+        let catVelocityY = 0;
+        let isJumping = false;
+        let jumpPower = 0;
+        let maxJumpPower = 25;
+        let isChargingJump = false;
+        let hasSausage = false;
+        let gameCompleted = false;
+        let gameStarted = false;
+        let gravity = 0.8;
+        let moveSpeed = 5;
+        let facingRight = true;
+        let flashlightOn = false;
+        let battery = 100;
+        let batteryInterval;
+        let isOnStairs = false;
+        let stairsDirection = '';
+        let stairsTargetY = 0;
+        let stairsSpeed = 1;
+        
+        // Позиции комнат и объектов
+        const rooms = {
+            bedroom: { x1: 100, x2: 500, y1: 50, y2: 350 },
+            kitchen: { x1: 550, x2: 900, y1: 50, y2: 350 },
+            bathroom: { x1: 100, x2: 400, y1: 400, y2: 650 },
+            livingRoom: { x1: 450, x2: 900, y1: 400, y2: 680 },
+            basement: { x1: 200, x2: 800, y1: 700, y2: 950 }
+        };
+        
+        const objects = {
+            bed: { x1: 150, x2: 270, y1: 920, y2: 1000 },
+            fridge: { x1: 1230, x2: 1300, y1: 880, y2: 1000 },
+            table: { x1: 650, x2: 730, y1: 950, y2: 1000 },
+            toilet: { x1: 150, x2: 200, y1: 930, y2: 1000 },
+            sofa: { x1: 500, x2: 650, y1: 930, y2: 980 },
+            tv: { x1: 1230, x2: 1310, y1: 550, y2: 600 },
+            window: { x1: 420, x2: 500, y1: 80, y2: 160 },
+            stairsDown: { x1: 470, x2: 510, y1: 920, y2: 1000 },
+            stairsUp: { x1: 130, x2: 170, y1: 930, y2: 1000 },
+            basementStairs: { x1: 400, x2: 440, y1: 930, y2: 1000 }
+        };
+        
+        // Лестницы и их назначения
+        const stairs = {
+            bedroom: { x: 490, y: 860, direction: 'down', targetY: 560, targetRoom: 'basement' },
+            bathroom: { x: 150, y: 560, direction: 'down', targetY: 860, targetRoom: 'basement' },
+            basement: { x: 410, y: 860, direction: 'up', targetY: 560, targetRoom: 'bathroom' }
+        };
+        
+        // Инициализация игры
+        function initGame() {
+            // Скрываем экран заголовка
+            titleScreen.style.opacity = '0';
+            setTimeout(() => {
+                titleScreen.style.display = 'none';
+                gameStarted = true;
+                showMessage("Кошка проснулась! Найди колбасу в холодильнике. Используй фонарик (🔦)", 4000);
+                
+                // Включаем фонарик на 3 секунды для демонстрации
+                toggleFlashlight(true);
+                setTimeout(() => toggleFlashlight(false), 3000);
+            }, 1500);
+            
+            // Центрируем дом на кошке
+            updateCamera();
+            
+            // Начинаем игровой цикл
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Включение/выключение фонарика
+        function toggleFlashlight(forceOn = null) {
+            if (forceOn !== null) {
+                flashlightOn = forceOn;
+            } else {
+                flashlightOn = !flashlightOn;
+            }
+            
+            if (flashlightOn && battery > 0) {
+                flashlight.style.display = 'block';
+                flashlightBtn.style.backgroundColor = 'rgba(0, 200, 200, 0.5)';
+                
+                // Начинаем расходовать батарею
+                clearInterval(batteryInterval);
+                batteryInterval = setInterval(() => {
+                    battery -= 2; // Увеличили расход батареи
+                    updateBatteryIndicator();
+                    if (battery <= 0) {
+                        battery = 0;
+                        toggleFlashlight(false);
+                        showMessage("Батарея фонарика разрядилась!", 3000);
+                    }
+                }, 1000);
+            } else {
+                flashlight.style.display = 'none';
+                flashlightBtn.style.backgroundColor = 'rgba(0, 100, 100, 0.5)';
+                clearInterval(batteryInterval);
+                
+                // Если не полностью разряжен, восстанавливаем батарею
+                if (battery > 0 && !flashlightOn) {
+                    batteryInterval = setInterval(() => {
+                        battery = Math.min(100, battery + 1); // Уменьшили скорость восстановления
+                        updateBatteryIndicator();
+                    }, 1000);
+                }
+            }
+        }
+        
+        // Обновление индикатора батареи
+        function updateBatteryIndicator() {
+            batteryIndicator.textContent = Math.round(battery) + '%';
+            if (battery < 20) {
+                batteryIndicator.style.color = '#f00';
+            } else if (battery < 50) {
+                batteryIndicator.style.color = '#ff0';
+            } else {
+                batteryIndicator.style.color = '#0f0';
+            }
+        }
+        
+        // Обновление индикатора силы прыжка
+        function updateJumpPowerIndicator() {
+            const percent = (jumpPower / maxJumpPower) * 100;
+            jumpPowerIndicator.style.width = percent + '%';
+            
+            if (percent > 80) {
+                jumpPowerIndicator.style.backgroundColor = '#f00';
+            } else if (percent > 50) {
+                jumpPowerIndicator.style.backgroundColor = '#ff0';
+            } else {
+                jumpPowerIndicator.style.backgroundColor = '#0f0';
+            }
+        }
+        
+        // Проверка близости к лестнице
+        function checkStairsProximity() {
+            stairsUpBtn.style.display = 'none';
+            stairsDownBtn.style.display = 'none';
+            
+            if (isOnStairs) return;
+            
+            for (const location in stairs) {
+                const stair = stairs[location];
+                const distance = Math.sqrt(Math.pow(catX - stair.x, 2) + Math.pow(catY - stair.y, 2));
+                
+                if (distance < 80) {
+                    const btn = stair.direction === 'up' ? stairsUpBtn : stairsDownBtn;
+                    btn.style.display = 'block';
+                    btn.style.left = (stair.x - 50) + 'px';
+                    btn.style.bottom = (1000 - stair.y + 60) + 'px';
+                    return stair;
+                }
+            }
+            return null;
+        }
+        
+        // Начало движения по лестнице
+        function startStairsMovement(stair) {
+            isOnStairs = true;
+            stairsDirection = stair.direction;
+            stairsTargetY = stair.targetY;
+            
+            // Позиционируем кошку точно у лестницы
+            catX = stair.x - 30;
+            
+            // Скрываем кнопку
+            if (stair.direction === 'up') {
+                stairsUpBtn.style.display = 'none';
+            } else {
+                stairsDownBtn.style.display = 'none';
+            }
+            
+            showMessage(stair.direction === 'up' ? "Кошка поднимается по лестнице..." : "Кошка спускается по лестнице...");
+        }
+        
+        // Движение по лестнице
+        function moveOnStairs() {
+            if (!isOnStairs) return;
+            
+            const direction = stairsDirection === 'up' ? 1 : -1;
+            catY += stairsSpeed * direction;
+            
+            // Проверка достижения цели
+            if ((direction === 1 && catY >= stairsTargetY) || (direction === -1 && catY <= stairsTargetY)) {
+                catY = stairsTargetY;
+                isOnStairs = false;
+                
+                // Находим целевую комнату
+                for (const location in stairs) {
+                    const stair = stairs[location];
+                    if ((stair.direction === 'up' && stairsDirection === 'down') || 
+                        (stair.direction === 'down' && stairsDirection === 'up')) {
+                        if (Math.abs(catY - stair.y) < 50) {
+                            catX = stair.x - 30;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Игровой цикл
+        function gameLoop() {
+            if (!gameStarted) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+            
+            // Движение по лестнице
+            moveOnStairs();
+            
+            // Проверка лестниц, только если не движемся по одной
+            if (!isOnStairs) {
+                checkStairsProximity();
+            }
+            
+            // Применяем гравитацию, только если не на лестнице
+            if (isJumping && !isOnStairs) {
+                catVelocityY -= gravity;
+                catY -= catVelocityY;
+                
+                // Проверка на приземление
+                if (catY >= 860) {
+                    catY = 860;
+                    catVelocityY = 0;
+                    isJumping = false;
+                    cat.style.transform = 'scaleX(' + (facingRight ? '1' : '-1') + ')';
+                }
+            }
+            
+            // Обновляем позицию кошки
+            cat.style.left = catX + 'px';
+            cat.style.bottom = (1000 - catY) + 'px';
+            
+            // Обновляем позицию фонарика
+            if (flashlightOn) {
+                flashlight.style.left = (catX - 200 + (facingRight ? 60 : -60)) + 'px';
+                flashlight.style.top = (catY - 200) + 'px';
+            }
+            
+            // Обновляем камеру
+            updateCamera();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Обновление позиции камеры
+        function updateCamera() {
+            const containerWidth = gameContainer.clientWidth;
+            const containerHeight = gameContainer.clientHeight;
+            
+            let targetX = catX - containerWidth / 2;
+            let targetY = catY - containerHeight / 2;
+            
+            // Ограничиваем камеру границами дома
+            targetX = Math.max(0, Math.min(targetX, 2000 - containerWidth));
+            targetY = Math.max(0, Math.min(targetY, 1200 - containerHeight));
+            
+            house.style.left = -targetX + 'px';
+            house.style.top = -targetY + 'px';
+            
+            // Обновляем позицию тумана
+            fog.style.left = targetX + 'px';
+            fog.style.top = targetY + 'px';
+        }
+        
+        // Показать сообщение
+        function showMessage(text, duration = 2000) {
+            message.textContent = text;
+            message.style.display = 'block';
+            if (duration > 0) {
+                setTimeout(() => {
+                    message.style.display = 'none';
+                }, duration);
+            }
+        }
+        
+        // Проверка столкновений с объектами
+        function checkCollision(x, y) {
+            for (const obj in objects) {
+                const o = objects[obj];
+                if (x + 60 > o.x1 && x < o.x2 && y + 40 > o.y1 && y < o.y2) {
+                    return obj;
+                }
+            }
+            return null;
+        }
+        
+        // Проверка, в какой комнате находится кошка
+        function getCurrentRoom(x, y) {
+            for (const room in rooms) {
+                const r = rooms[room];
+                if (x > r.x1 && x < r.x2 && y > r.y1 && y < r.y2) {
+                    return room;
+                }
+            }
+            return null;
+        }
+        
+        // Перемещение кошки
+        function moveCat(dx) {
+            if (gameCompleted || isJumping || isOnStairs) return;
+            
+            const newX = catX + dx;
+            
+            // Проверка границ дома
+            if (newX < 0 || newX > 1940) {
+                showMessage("Кошка не может выйти за пределы дома");
+                return;
+            }
+            
+            // Проверка столкновений
+            const collision = checkCollision(newX, catY);
+            if (collision) {
+                if (collision === 'fridge' && !hasSausage) {
+                    sausage.style.display = 'block';
+                    showMessage("Кошка нашла колбасу в холодильнике! Нажми на колбасу, чтобы съесть её");
+                } else {
+                    showMessage(`Кошка уперлась в ${getObjectName(collision)}`);
+                }
+                return;
+            }
+            
+            catX = newX;
+            
+            // Обновляем направление взгляда кошки
+            if ((dx > 0 && !facingRight) || (dx < 0 && facingRight)) {
+                facingRight = !facingRight;
+                cat.style.transform = 'scaleX(' + (facingRight ? '1' : '-1') + ')';
+            }
+        }
+        
+        // Прыжок кошки
+        function jump(power) {
+            if (isJumping || gameCompleted || isOnStairs) return;
+            
+            catVelocityY = power;
+            isJumping = true;
+            cat.style.transform = 'scaleX(' + (facingRight ? '1' : '-1') + ') translateY(-10px)';
+        }
+        
+        // Получение имени комнаты
+        function getRoomName(roomId) {
+            const names = {
+                bedroom: "спальне",
+                kitchen: "кухне",
+                bathroom: "ванной",
+                livingRoom: "гостиной",
+                basement: "подвале"
+            };
+            return names[roomId] || "неизвестной комнате";
+        }
+        
+        // Получение имени объекта
+        function getObjectName(objId) {
+            const names = {
+                bed: "кровать",
+                fridge: "холодильник",
+                table: "стол",
+                toilet: "унитаз",
+                sofa: "диван",
+                tv: "телевизор",
+                window: "окно",
+                stairsDown: "лестница вниз",
+                stairsUp: "лестница наверх"
+            };
+            return names[objId] || "объект";
+        }
+        
+        // Взаимодействие с объектами
+        function interactWithObject(objId) {
+            switch(objId) {
+                case 'bed':
+                    showMessage("Кошка сладко потягивается на кровати");
+                    break;
+                case 'window':
+                    showMessage("Кошка смотрит в окно на освещённые окна других домов");
+                    break;
+                case 'table':
+                    showMessage("На столе ничего интересного нет");
+                    break;
+                case 'toilet':
+                    showMessage("Кошка брезгливо обходит унитаз");
+                    break;
+                case 'sofa':
+                    showMessage("Кошка точит когти о диван");
+                    break;
+                case 'tv':
+                    showMessage("Телевизор выключен - уже поздно");
+                    break;
+                case 'fridge':
+                    if (!hasSausage) {
+                        showMessage("Кошка открыла холодильник. Там есть колбаса!", 3000);
+                        sausage.style.display = 'block';
+                    } else {
+                        showMessage("Холодильник пуст");
+                    }
+                    break;
+            }
+        }
+        
+        // Обработчики событий
+        document.addEventListener('click', initGame, { once: true });
+        
+        // Управление на ПК
+        document.addEventListener('keydown', (e) => {
+            if (!gameStarted) {
+                initGame();
+                return;
+            }
+            
+            switch(e.key) {
+                case 'ArrowLeft': moveCat(-moveSpeed); break;
+                case 'ArrowRight': moveCat(moveSpeed); break;
+                case 'ArrowUp': 
+                    if (!isChargingJump && !isOnStairs) {
+                        isChargingJump = true;
+                        jumpPower = 0;
+                        updateJumpPowerIndicator();
+                        
+                        const chargeInterval = setInterval(() => {
+                            if (jumpPower < maxJumpPower) {
+                                jumpPower += 0.5;
+                                updateJumpPowerIndicator();
+                            }
+                        }, 50);
+                        
+                        const stopCharge = () => {
+                            clearInterval(chargeInterval);
+                            isChargingJump = false;
+                            jump(jumpPower);
+                            jumpPowerIndicator.style.width = '0%';
+                            document.removeEventListener('keyup', stopCharge);
+                        };
+                        
+                        document.addEventListener('keyup', stopCharge);
+                    }
+                    break;
+                case 'f':
+                case 'F':
+                    toggleFlashlight();
+                    break;
+                case 'e':
+                case 'E':
+                    const stair = checkStairsProximity();
+                    if (stair) {
+                        startStairsMovement(stair);
+                    }
+                    break;
+            }
+        });
+        
+        // Управление на сенсорных устройствах
+        let leftActive = false;
+        let rightActive = false;
+        let jumpChargeInterval;
+        
+        document.getElementById('left-btn').addEventListener('touchstart', () => {
+            leftActive = true;
+        });
+        
+        document.getElementById('left-btn').addEventListener('touchend', () => {
+            leftActive = false;
+        });
+        
+        document.getElementById('right-btn').addEventListener('touchstart', () => {
+            rightActive = true;
+        });
+        
+        document.getElementById('right-btn').addEventListener('touchend', () => {
+            rightActive = false;
+        });
+        
+        document.getElementById('jump-btn').addEventListener('touchstart', () => {
+            if (!isChargingJump && !isOnStairs) {
+                isChargingJump = true;
+                jumpPower = 0;
+                updateJumpPowerIndicator();
+                
+                jumpChargeInterval = setInterval(() => {
+                    if (jumpPower < maxJumpPower) {
+                        jumpPower += 0.5;
+                        updateJumpPowerIndicator();
+                    }
+                }, 50);
+            }
+        });
+        
+        document.getElementById('jump-btn').addEventListener('touchend', () => {
+            if (isChargingJump) {
+                clearInterval(jumpChargeInterval);
+                isChargingJump = false;
+                jump(jumpPower);
+                jumpPowerIndicator.style.width = '0%';
+            }
+        });
+        
+        document.getElementById('flashlight-btn').addEventListener('click', () => {
+            toggleFlashlight();
+        });
+        
+        stairsUpBtn.addEventListener('click', () => {
+            const stair = checkStairsProximity();
+            if (stair && stair.direction === 'up') {
+                startStairsMovement(stair);
+            }
+        });
+        
+        stairsDownBtn.addEventListener('click', () => {
+            const stair = checkStairsProximity();
+            if (stair && stair.direction === 'down') {
+                startStairsMovement(stair);
+            }
+        });
+        
+        // Также для кликов мышкой (на десктопе)
+        document.getElementById('left-btn').addEventListener('mousedown', () => {
+            leftActive = true;
+        });
+        
+        document.getElementById('left-btn').addEventListener('mouseup', () => {
+            leftActive = false;
+        });
+        
+        document.getElementById('left-btn').addEventListener('mouseleave', () => {
+            leftActive = false;
+        });
+        
+        document.getElementById('right-btn').addEventListener('mousedown', () => {
+            rightActive = true;
+        });
+        
+        document.getElementById('right-btn').addEventListener('mouseup', () => {
+            rightActive = false;
+        });
+        
+        document.getElementById('right-btn').addEventListener('mouseleave', () => {
+            rightActive = false;
+        });
+        
+        document.getElementById('jump-btn').addEventListener('mousedown', () => {
+            if (!isChargingJump && !isOnStairs) {
+                isChargingJump = true;
+                jumpPower = 0;
+                updateJumpPowerIndicator();
+                
+                jumpChargeInterval = setInterval(() => {
+                    if (jumpPower < maxJumpPower) {
+                        jumpPower += 0.5;
+                        updateJumpPowerIndicator();
+                    }
+                }, 50);
+            }
+        });
+        
+        document.getElementById('jump-btn').addEventListener('mouseup', () => {
+            if (isChargingJump) {
+                clearInterval(jumpChargeInterval);
+                isChargingJump = false;
+                jump(jumpPower);
+                jumpPowerIndicator.style.width = '0%';
+            }
+        });
+        
+        document.getElementById('jump-btn').addEventListener('mouseleave', () => {
+            if (isChargingJump) {
+                clearInterval(jumpChargeInterval);
+                isChargingJump = false;
+                jump(jumpPower);
+                jumpPowerIndicator.style.width = '0%';
+            }
+        });
+        
+        // Обработка непрерывного движения
+        setInterval(() => {
+            if (leftActive) moveCat(-moveSpeed);
+            if (rightActive) moveCat(moveSpeed);
+        }, 16);
+        
+        // Взаимодействие с объектами по клику
+        document.querySelectorAll('.object').forEach(obj => {
+            obj.addEventListener('click', () => {
+                if (!gameStarted) {
+                    initGame();
+                    return;
+                }
+                
+                const objId = obj.id;
+                const rect = obj.getBoundingClientRect();
+                const gameRect = gameContainer.getBoundingClientRect();
+                
+                const objX = rect.left - gameRect.left + rect.width / 2;
+                const objY = gameRect.bottom - rect.bottom + rect.height / 2;
+                
+                // Проверка, что кошка рядом с объектом
+                if (Math.abs(catX - objX) < 100 && Math.abs(catY - objY) < 100) {
+                    interactWithObject(objId);
+                } else {
+                    showMessage("Кошка слишком далеко от этого объекта");
+                }
+            });
+        });
+        
+        // Взаимодействие с колбасой
+        sausage.addEventListener('click', () => {
+            if (!hasSausage) {
+                hasSausage = true;
+                sausage.style.display = 'none';
+                inventory.textContent = "Инвентарь: колбаса съедена!";
+                showMessage("Мяяяу! Кошка съела колбасу! Миссия выполнена!", 5000);
+                gameCompleted = true;
+                
+                // Анимация довольной кошки
+                cat.style.transform = 'scaleX(' + (facingRight ? '1' : '-1') + ') rotate(-20deg)';
+                setTimeout(() => {
+                    cat.style.transform = 'scaleX(' + (facingRight ? '1' : '-1') + ') rotate(20deg)';
+                    setTimeout(() => {
+                        cat.style.transform = 'scaleX(' + (facingRight ? '1' : '-1') + ')';
+                    }, 200);
+                }, 200);
+            }
+        });
+    </script>
+</body>
+</html>
